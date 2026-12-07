@@ -3,11 +3,11 @@
 ## Aufbau
 
 * `plugin/`: genau der Inhalt des LoxBerry-Plugin-ZIPs (im ZIP liegt er im Ordner `abholtermine/`)
-  * `bin/umweltprofis.py`: Abfrage von www.umweltprofis.at (Auswahllisten, Wohnort setzen, Termine parsen)
+  * `bin/umweltprofis.py`: Abfrage von www.ooe-umweltverbaende.at (Auswahllisten, Wohnort setzen, Termine parsen)
   * `bin/termine.py`: berechnet aus den Terminen alle MQTT-Werte (Tage, morgen, Erinnerung, Texte)
   * `bin/abholtermine_bridge.py`: Dienst (Abruf alle `refresh_hours`, MQTT, Live-Status für die Weboberfläche)
   * `bin/service.sh`: start/stop/restart/status/watchdog; startet die Bridge als Benutzer `loxberry`
-  * `webfrontend/htmlauth/index.php`: Weboberfläche (Status, Einstellungen, Adress-Auswahl über Proxy zu umweltprofis.at)
+  * `webfrontend/htmlauth/index.php`: Weboberfläche (Status, Einstellungen, Adress-Auswahl über Proxy zur Website)
   * `config/abholtermine.json`: Standardkonfiguration; `config/requirements.txt`: Python-Pakete (exakt gepinnt)
   * `icons/`: Logo „unsere Umwelt Profis“ von www.umweltprofis.at, auf 64/128/256/512 px skaliert
 * `tests/`: Unit-Tests mit Ausschnitten der echten Website (`tests/fixtures/`)
@@ -27,7 +27,12 @@ Key) war bei der Entwicklung (11/2026) nicht erreichbar (HTTP 503). Verwendet we
 
 Ändert sich die Website, schlagen die Tests mit neuen Fixtures fehl bzw. die Bridge meldet `bridge/error`.
 
-**Die IDs sind nicht dauerhaft:** umweltprofis.at vergibt die IDs von Orten, Straßen und Hausnummern bei
+**Domainwechsel (12/2026):** Die Website heißt jetzt www.ooe-umweltverbaende.at; www.umweltprofis.at leitet nur
+weiter. Bei der Weiterleitung wird aus dem POST des Wohnort-Formulars ein GET – die Antwort ist dann die ganze
+Seite statt `redirect:` (sieht aus wie `LocationRejected`). `fetch_calendar` folgt deshalb der Weiterleitung der
+Startseite und schickt das Formular an die tatsächliche Adresse. `BASE_URL` (Python) und `AT_BASE` (PHP) gleich halten.
+
+**Die IDs sind nicht dauerhaft:** die Website vergibt die IDs von Orten, Straßen und Hausnummern bei
 Datenaktualisierungen neu (beobachtet 11/2026: Traun 100820 → 101238). Mit einer veralteten ID antwortet das
 Formular mit einer ganzen Seite statt `redirect:` (→ `LocationRejected`). Die Bridge sucht dann über die
 gespeicherten Namen (`resolve_location`) die neuen IDs, schreibt sie in die Konfiguration und ruft erneut ab.

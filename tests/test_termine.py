@@ -63,6 +63,11 @@ class DiagnoseTest(unittest.TestCase):
         self.assertEqual(umweltprofis.find_by_name(items, "6a")["id"], "2")  # erster Treffer
         self.assertIsNone(umweltprofis.find_by_name(items, "Nebenstraße"))
 
+    def test_origin(self):
+        # Formular geht an die Domain nach der Weiterleitung (umweltprofis.at -> ooe-umweltverbaende.at)
+        self.assertEqual(umweltprofis._origin("https://www.ooe-umweltverbaende.at/allgemein/module/x.html?a=1"),
+                         "https://www.ooe-umweltverbaende.at")
+
     def test_calendar_without_table_has_no_types(self):
         data = umweltprofis.parse_calendar("<html><div>Bitte Straße eingeben</div></html>")
         self.assertEqual(data["types"], [])

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Abholtermine (Umweltprofis) -> MQTT Bridge für LoxBerry.
 
-Holt die Abfuhrtermine für die eingestellte Adresse von www.umweltprofis.at (alle `refresh_hours` Stunden,
+Holt die Abfuhrtermine für die eingestellte Adresse von www.ooe-umweltverbaende.at, früher umweltprofis.at (alle `refresh_hours` Stunden,
 nach jeder Änderung der Einstellungen und auf Anforderung) und veröffentlicht fertige Werte per MQTT.
 Das MQTT Gateway des LoxBerry leitet sie an den Miniserver.
 
@@ -264,7 +264,7 @@ class Bridge:
         self.scan_state = "pending"  # pending -> scanning -> done
         self.scan_started = 0.0
 
-    # --- Zwischenspeicher der abgerufenen Termine (übersteht Neustarts, schont umweltprofis.at)
+    # --- Zwischenspeicher der abgerufenen Termine (übersteht Neustarts, schont die Website)
 
     def _load_cache(self) -> Optional[Dict[str, Any]]:
         try:
@@ -318,7 +318,7 @@ class Bridge:
                 data = umweltprofis.fetch_calendar(
                     loc["district"], loc["city"], loc["street"], loc["house"], debug_file)
             except umweltprofis.LocationRejected as exc:
-                # umweltprofis.at vergibt die IDs gelegentlich neu -> Adresse über die Namen neu suchen
+                # die Website vergibt die IDs gelegentlich neu -> Adresse über die Namen neu suchen
                 log.warning("%s – suche die Adresse anhand der Namen neu", exc)
                 self.update_location_ids(umweltprofis.resolve_location(
                     loc["district"], loc["city_name"], loc["street_name"], loc["house_name"]))
@@ -365,7 +365,7 @@ class Bridge:
         changed = {k: (loc.get(k), v) for k, v in ids.items() if str(loc.get(k)) != str(v)}
         if not changed:
             return
-        log.info("Neue IDs von umweltprofis.at übernommen: %s",
+        log.info("Neue IDs von der Website übernommen: %s",
                  ", ".join(f"{k} {old} -> {new}" for k, (old, new) in changed.items()))
         loc.update(ids)
         if not self.config_file:

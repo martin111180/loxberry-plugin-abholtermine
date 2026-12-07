@@ -1,18 +1,18 @@
 # LoxBerry-Plugin: Abholtermine Umweltprofis → MQTT → Miniserver
 
 Holt die Müll-Abfuhrtermine der oberösterreichischen Bezirksabfallverbände von
-[umweltprofis.at](https://www.umweltprofis.at) für eine Adresse (Bezirk, Ort, Straße, Hausnummer) und schickt
+der OÖ Umweltverbände ([ooe-umweltverbaende.at](https://www.ooe-umweltverbaende.at), früher umweltprofis.at) für eine Adresse (Bezirk, Ort, Straße, Hausnummer) und schickt
 **fertig berechnete Werte** per MQTT an den LoxBerry-Broker. Das MQTT Gateway gibt sie an den Loxone Miniserver
 weiter – dort muss nichts mehr gerechnet werden: „morgen Abholung“, „in 3 Tagen“, Erinnerungs-Flanke am Vortag
 und fertige Texte für App und Push-Nachricht kommen direkt vom Plugin.
 
-* Adresse per Auswahllisten (wie auf umweltprofis.at), Auswahl der eigenen Tonnen, eigenes Intervall je Abfallart (z. B. Restabfall 2- oder 4-wöchentlich)
+* Adresse per Auswahllisten (wie auf der Website), Auswahl der eigenen Tonnen, eigenes Intervall je Abfallart (z. B. Restabfall 2- oder 4-wöchentlich)
 * Termine der nächsten *x* Tage (Standard 14), Abruf alle 6 h und sofort per Knopf oder MQTT-Befehl
 * Erinnerung am Vortag zu einer einstellbaren Uhrzeit (Standard 18:00)
 * Automatische Updates über die LoxBerry-Plugin-Verwaltung
 
 > Hinweis: Die offizielle OpenData-Schnittstelle `data.umweltprofis.at` ist derzeit nicht erreichbar. Das Plugin
-> verwendet dieselben Abfragen wie der Abholkalender auf www.umweltprofis.at (ein Abruf alle paar Stunden).
+> verwendet dieselben Abfragen wie der Abholkalender auf www.ooe-umweltverbaende.at (ein Abruf alle paar Stunden).
 > Ändert sich die Website, meldet das Plugin einen Fehler in `abholtermine/bridge/error`.
 
 ## Installation

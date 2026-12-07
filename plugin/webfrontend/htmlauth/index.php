@@ -9,7 +9,7 @@ $at_flagfile   = LBPDATADIR . "/refresh.flag";
 $at_logfile    = LBPLOGDIR . "/abholtermine.log";
 $at_service    = LBPBINDIR . "/service.sh";
 
-const AT_BASE = 'https://www.umweltprofis.at';
+const AT_BASE = 'https://www.ooe-umweltverbaende.at'; // gleich wie BASE_URL in umweltprofis.py (früher www.umweltprofis.at)
 const AT_LOOKUP = '/allgemein/module/was_wie_zu_entsorgen_ist.html';
 
 function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
@@ -94,7 +94,7 @@ function t($at_key, ...$at_args) {
 	return $at_args ? vsprintf($at_text, $at_args) : $at_text;
 }
 
-// ---------------------------------------------------------------- Auswahllisten (Proxy zu umweltprofis.at)
+// ---------------------------------------------------------------- Auswahllisten (Proxy zur Website der OÖ Umweltverbände)
 $at_ajax = $_GET['ajax'] ?? '';
 $at_lookups = ['cities' => ['ajaxGetCities', 'district'], 'streets' => ['ajaxGetStreets', 'city'], 'houses' => ['ajaxGetHouseNumbers', 'street']];
 if (isset($at_lookups[$at_ajax])) {
@@ -407,7 +407,7 @@ LBWeb::lbheader(tr('UI.TITLE'), "", "");
 </form>
 
 <script>
-// Bezirk -> Ort -> Straße -> Hausnummer: Listen über index.php?ajax=... von umweltprofis.at laden
+// Bezirk -> Ort -> Straße -> Hausnummer: Listen über index.php?ajax=... von der Website laden
 (function () {
 	var $ = window.jQuery;
 	var chain = [
@@ -446,7 +446,7 @@ LBWeb::lbheader(tr('UI.TITLE'), "", "");
 				var hiddenName = document.getElementById(chain[i].sel + '_name');
 				var currentName = keep && hiddenName ? hiddenName.value.trim().toLowerCase() : '';
 				s.innerHTML = '<option value="">' + choose + '</option>';
-				// umweltprofis.at vergibt IDs gelegentlich neu: gespeicherte ID oder sonst gleicher Name
+				// die Website vergibt IDs gelegentlich neu: gespeicherte ID oder sonst gleicher Name
 				var match = items.filter(function (it) { return it.id === current; })[0]
 					|| items.filter(function (it) { return currentName && it.name.trim().toLowerCase() === currentName; })[0];
 				items.forEach(function (it) {

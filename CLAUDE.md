@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-LoxBerry-Plugin, das die Müll-Abfuhrtermine von www.umweltprofis.at (OÖ Bezirksabfallverbände) für eine Adresse
+LoxBerry-Plugin, das die Müll-Abfuhrtermine von www.ooe-umweltverbaende.at (OÖ Bezirksabfallverbände, früher umweltprofis.at) für eine Adresse
 abruft und fertig berechnete Werte per MQTT an den LoxBerry-Broker schickt (→ MQTT Gateway → Loxone Miniserver).
 Aufbau wie die Schwester-Plugins `../loxberry-plugin-hargassner` und `../loxberry-plugin-mammotion`.
 
@@ -14,6 +14,6 @@ Aufbau wie die Schwester-Plugins `../loxberry-plugin-hargassner` und `../loxberr
 * Texte der Weboberfläche nur in `plugin/templates/lang/language_de.ini` und `language_en.ini` – beide immer gemeinsam pflegen
 * Datumslogik gehört in `termine.py` (getestet), nicht in den Miniserver
 * MQTT-Texte nie leer senden (`-`), leere retained Nachrichten löschen das Topic
-* Was doppelt existiert, gleich halten: `slug()` in Python und PHP, `DEFAULT_CONFIG`/`$at_defaults`/`config/abholtermine.json`, `STATUS_FILE`/`$at_statusfile`, `DISTRICTS`/`$at_districts`
+* Was doppelt existiert, gleich halten: `slug()` in Python und PHP, `DEFAULT_CONFIG`/`$at_defaults`/`config/abholtermine.json`, `STATUS_FILE`/`$at_statusfile`, `DISTRICTS`/`$at_districts`, `BASE_URL`/`AT_BASE`
 * Keine automatischen MQTT-Abos: welche Topics an den Miniserver gehen, entscheidet der Nutzer im MQTT Gateway
 * Keine echten Adressen von Nutzern in Repo-Dateien (Fixtures/Tests verwenden eine beliebige Testadresse)

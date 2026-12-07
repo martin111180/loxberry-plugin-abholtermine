@@ -1,7 +1,7 @@
-"""Abfuhrtermine von www.umweltprofis.at (OÖ Bezirksabfallverbände) abfragen.
+"""Abfuhrtermine der OÖ Bezirksabfallverbände abfragen (www.ooe-umweltverbaende.at, früher www.umweltprofis.at).
 
 Die offizielle OpenData-Schnittstelle (data.umweltprofis.at) ist seit längerem nicht erreichbar. Dieses Modul
-nutzt deshalb dieselben Abfragen wie der Abholkalender auf www.umweltprofis.at:
+nutzt deshalb dieselben Abfragen wie der Abholkalender der Website:
 
 1. Auswahllisten: Bezirk -> Ort -> Straße -> Hausnummer (JSON, je ein GET)
 2. Termine: Wohnort per POST im Formular "choose-location-form" speichern (Sitzungs-Cookie),
@@ -21,7 +21,9 @@ import urllib.parse
 import urllib.request
 from typing import Dict, List, Optional, Tuple
 
-BASE_URL = "https://www.umweltprofis.at"
+# Seit 12/2026 unter neuer Domain; www.umweltprofis.at leitet nur noch weiter (und verliert dabei POST-Daten).
+# Gleicher Wert wie AT_BASE in index.php.
+BASE_URL = "https://www.ooe-umweltverbaende.at"
 CALENDAR_PATH = "/allgemein/module/wann_wird_mein_abfall_abgeholt.html"
 LOOKUP_PATH = "/allgemein/module/was_wie_zu_entsorgen_ist.html"
 USER_AGENT = "Mozilla/5.0 (X11; Linux) LoxBerry-Plugin-Abholtermine"
@@ -44,7 +46,7 @@ class UmweltprofisError(Exception):
 class LocationRejected(UmweltprofisError):
     """Die Website hat den Wohnort nicht übernommen – meist, weil sich die internen IDs geändert haben.
 
-    umweltprofis.at vergibt die IDs von Orten, Straßen und Hausnummern bei Datenaktualisierungen neu
+    Die Website vergibt die IDs von Orten, Straßen und Hausnummern bei Datenaktualisierungen neu
     (beobachtet: Traun 100820 -> 101238). Abhilfe: resolve_location() mit den gespeicherten Namen.
     """
 
@@ -61,12 +63,23 @@ def _opener() -> urllib.request.OpenerDirector:
     return opener
 
 
-def _read(opener: urllib.request.OpenerDirector, url: str, data: Optional[bytes] = None) -> str:
+def _fetch(opener: urllib.request.OpenerDirector, url: str, data: Optional[bytes] = None) -> Tuple[str, str]:
+    """Seite laden; Rückgabe (Text, tatsächliche URL nach Weiterleitungen)."""
     try:
         with opener.open(url, data=data, timeout=TIMEOUT) as resp:
-            return resp.read().decode("utf-8", errors="replace")
+            return resp.read().decode("utf-8", errors="replace"), resp.geturl()
     except OSError as exc:  # URLError, HTTPError, Timeout
-        raise UmweltprofisError(f"umweltprofis.at nicht erreichbar: {exc}") from exc
+        host = urllib.parse.urlsplit(url).netloc or url
+        raise UmweltprofisError(f"{host} nicht erreichbar: {exc}") from exc
+
+
+def _read(opener: urllib.request.OpenerDirector, url: str, data: Optional[bytes] = None) -> str:
+    return _fetch(opener, url, data)[0]
+
+
+def _origin(url: str) -> str:
+    parts = urllib.parse.urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}"
 
 
 def _lookup_url(action: str, **params: str) -> str:
@@ -146,7 +159,7 @@ def parse_form(page: str) -> Tuple[str, List[Tuple[str, str]]]:
     """Ziel und versteckte Felder (Extbase-Prüfsummen) des Wohnort-Formulars."""
     match = _FORM_RE.search(page)
     if not match:
-        raise UmweltprofisError("Wohnort-Formular auf umweltprofis.at nicht gefunden (Website geändert?)")
+        raise UmweltprofisError("Wohnort-Formular nicht gefunden (Website geändert?)")
     action = html.unescape(match.group(1))
     start = match.end()
     end = page.find("</form>", start)
@@ -238,7 +251,10 @@ def fetch_calendar(
         except OSError:
             pass
 
-    last_page = _read(opener, BASE_URL + CALENDAR_PATH)
+    # Der Weiterleitung der Startseite folgen (Domainwechsel): das Formular muss direkt an die neue Adresse
+    # gehen, sonst wird aus dem POST bei der Weiterleitung ein GET und der Wohnort geht verloren.
+    last_page, start_url = _fetch(opener, BASE_URL + CALENDAR_PATH)
+    base = _origin(start_url)
     try:
         action, fields = parse_form(last_page)
     except UmweltprofisError as exc:
@@ -250,13 +266,13 @@ def fetch_calendar(
         (f"{PLUGIN_ARG}[location][street]", str(street)),
         (f"{PLUGIN_ARG}[location][houseNumber]", str(house)),
     ]
-    answer = _read(opener, urllib.parse.urljoin(BASE_URL, action), urllib.parse.urlencode(fields).encode())
+    answer = _read(opener, urllib.parse.urljoin(start_url, action), urllib.parse.urlencode(fields).encode())
     if "redirect:" not in answer:
         last_page = answer
         save_debug("Antwort auf das Wohnort-Formular ohne Weiterleitung")
         raise LocationRejected(f"Wohnort wurde nicht übernommen (Antwort: Seite „{_title(answer)}“)")
     target = answer.split("redirect:", 1)[1].strip().split()[0]
-    if not target.startswith(BASE_URL + "/"):
+    if not target.startswith(base + "/"):
         raise UmweltprofisError(f"Unerwartete Weiterleitung: {target[:100]}")
     last_page = _read(opener, target)
     data = parse_calendar(last_page)
@@ -264,7 +280,7 @@ def fetch_calendar(
         rows = last_page.count("div-row-table")
         save_debug(f"{target}, Titel: {_title(last_page)}, Tabellenzeilen: {rows}")
         raise UmweltprofisError(
-            f"Keine Abfallarten auf {target.replace(BASE_URL, '')} gefunden "
+            f"Keine Abfallarten auf {target.replace(base, '')} gefunden "
             f"(Seitentitel: {_title(last_page)}, {len(last_page)} Zeichen, {rows} Tabellenzeilen)"
         )
     data["source_url"] = target

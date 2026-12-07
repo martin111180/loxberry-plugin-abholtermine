@@ -46,6 +46,7 @@ LBHOMEDIR = os.environ.get("LBHOMEDIR", "REPLACELBHOMEDIR")  # Platzhalter, erse
 # Live-Status für die Weboberfläche: im RAM (tmpfs). Gleicher Pfad wie $at_statusfile in index.php.
 STATUS_FILE = "/dev/shm/loxberry-plugin-abholtermine/status.json"
 LOOP_SECONDS = 15
+LOG_SUMMARY_SECONDS = 3600  # stündliche Statuszeile im Log
 RETRY_MINUTES = [5, 15, 30, 60]  # Wartezeit nach fehlgeschlagenem Abruf (wächst bis 1 h)
 RETAINED_SCAN_SECONDS = 5.0
 
@@ -433,13 +434,27 @@ class Bridge:
         except OSError as exc:
             log.debug("Status-Datei nicht schreibbar: %s", exc)
 
+    def log_summary(self) -> None:
+        """Stündliche Statuszeile: zeigt im Log, dass die Bridge läuft (Abrufe sind nur alle paar Stunden)."""
+        values = self.result.get("values", {})
+        fetched = (self.data or {}).get("fetched")
+        log.info("Status: nächste Abholung %s, letzter Abruf %s, MQTT %s%s",
+                 values.get("naechste_text", "-"),
+                 dt.datetime.fromtimestamp(float(fetched)).strftime("%d.%m.%Y %H:%M") if fetched else "noch keiner",
+                 "verbunden" if self.mqtt.connected else "getrennt",
+                 f", Fehler: {self.error}" if self.error else "")
+
     def run(self) -> None:
         self.mqtt.start()
         self.mqtt.publish("bridge/error", "OK")
         republish = max(30, int(self.cfg.get("republish_seconds") or 300))
         last_republish = time.time()
+        next_summary = time.time() + LOG_SUMMARY_SECONDS
         while not self.stop_event.is_set():
             now = time.time()
+            if now >= next_summary:
+                self.log_summary()
+                next_summary = now + LOG_SUMMARY_SECONDS
             if not location_complete(self.cfg["location"]):
                 self.refresh_requested.clear()
             elif self._needs_fetch(now):
@@ -460,9 +475,37 @@ class Bridge:
 # ----------------------------------------------------------------------------
 
 
+class ReopeningRotatingFileHandler(RotatingFileHandler):
+    """RotatingFileHandler, der die Logdatei neu anlegt, wenn sie von außen gelöscht oder ersetzt wurde.
+
+    Der LoxBerry räumt den Log-Ordner (tmpfs) selbst auf. Ohne diese Prüfung schreibt die Bridge danach in die
+    gelöschte Datei weiter und im Log Manager erscheint nichts mehr (gleich wie im Hargassner-Plugin).
+    """
+
+    def _file_replaced(self) -> bool:
+        if self.stream is None:
+            return False
+        try:
+            on_disk = os.stat(self.baseFilename)
+        except FileNotFoundError:
+            return True
+        opened = os.fstat(self.stream.fileno())
+        return (on_disk.st_dev, on_disk.st_ino) != (opened.st_dev, opened.st_ino)
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            if self._file_replaced():
+                self.stream.close()
+                self.stream = None  # FileHandler öffnet beim nächsten Schreiben neu
+                os.makedirs(os.path.dirname(self.baseFilename), exist_ok=True)
+        except OSError:
+            pass
+        super().emit(record)
+
+
 def setup_logging(logfile: str, level: str) -> None:
     os.makedirs(os.path.dirname(logfile), exist_ok=True)
-    handler = RotatingFileHandler(logfile, maxBytes=500_000, backupCount=2, encoding="utf-8")
+    handler = ReopeningRotatingFileHandler(logfile, maxBytes=500_000, backupCount=2, encoding="utf-8")
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
     root = logging.getLogger()
     root.handlers[:] = [handler]

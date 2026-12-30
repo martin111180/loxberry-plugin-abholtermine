@@ -34,7 +34,8 @@ Startseite und schickt das Formular an die tatsächliche Adresse. `BASE_URL` (Py
 
 **Die IDs sind nicht dauerhaft:** die Website vergibt die IDs von Orten, Straßen und Hausnummern bei
 Datenaktualisierungen neu (beobachtet 11/2026: Traun 100820 → 101238). Mit einer veralteten ID antwortet das
-Formular mit einer ganzen Seite statt `redirect:` (→ `LocationRejected`). Die Bridge sucht dann über die
+Formular mit einer ganzen Seite statt `redirect:` oder (seit 12/2026, Lohnsburg 105600 → 110456) mit HTTP 400
+(beides → `LocationRejected`). Die Bridge sucht dann über die
 gespeicherten Namen (`resolve_location`) die neuen IDs, schreibt sie in die Konfiguration und ruft erneut ab.
 Die Weboberfläche wählt in den Listen ebenfalls über den Namen aus, wenn die gespeicherte ID fehlt.
 Bei anderen Fehlern speichert die Bridge die zuletzt geladene Seite in `REPLACELBPDATADIR/fehlerseite.html`.

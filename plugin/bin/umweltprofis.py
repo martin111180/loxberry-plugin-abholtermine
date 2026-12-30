@@ -17,6 +17,7 @@ import html
 import http.cookiejar
 import json
 import re
+import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Dict, List, Optional, Tuple
@@ -43,11 +44,20 @@ class UmweltprofisError(Exception):
     """Fehler bei der Abfrage (Netzwerk, geänderte Website, keine Termine)."""
 
 
+class HttpStatusError(UmweltprofisError):
+    """Die Website hat mit einem HTTP-Fehlerstatus geantwortet."""
+
+    def __init__(self, message: str, status: int) -> None:
+        super().__init__(message)
+        self.status = status
+
+
 class LocationRejected(UmweltprofisError):
     """Die Website hat den Wohnort nicht übernommen – meist, weil sich die internen IDs geändert haben.
 
     Die Website vergibt die IDs von Orten, Straßen und Hausnummern bei Datenaktualisierungen neu
-    (beobachtet: Traun 100820 -> 101238). Abhilfe: resolve_location() mit den gespeicherten Namen.
+    (beobachtet: Traun 100820 -> 101238). Mit veralteten IDs antwortet sie mit der ganzen Seite statt
+    "redirect:" oder (seit 12/2026) mit HTTP 400. Abhilfe: resolve_location() mit den gespeicherten Namen.
     """
 
 
@@ -68,6 +78,9 @@ def _fetch(opener: urllib.request.OpenerDirector, url: str, data: Optional[bytes
     try:
         with opener.open(url, data=data, timeout=TIMEOUT) as resp:
             return resp.read().decode("utf-8", errors="replace"), resp.geturl()
+    except urllib.error.HTTPError as exc:
+        host = urllib.parse.urlsplit(url).netloc or url
+        raise HttpStatusError(f"{host} nicht erreichbar: {exc}", exc.code) from exc
     except OSError as exc:  # URLError, HTTPError, Timeout
         host = urllib.parse.urlsplit(url).netloc or url
         raise UmweltprofisError(f"{host} nicht erreichbar: {exc}") from exc
@@ -266,7 +279,12 @@ def fetch_calendar(
         (f"{PLUGIN_ARG}[location][street]", str(street)),
         (f"{PLUGIN_ARG}[location][houseNumber]", str(house)),
     ]
-    answer = _read(opener, urllib.parse.urljoin(start_url, action), urllib.parse.urlencode(fields).encode())
+    try:
+        answer = _read(opener, urllib.parse.urljoin(start_url, action), urllib.parse.urlencode(fields).encode())
+    except HttpStatusError as exc:
+        if exc.status == 400:  # veraltete IDs (Website vergibt sie neu)
+            raise LocationRejected(f"Wohnort wurde nicht übernommen (HTTP 400, IDs veraltet?)") from exc
+        raise
     if "redirect:" not in answer:
         last_page = answer
         save_debug("Antwort auf das Wohnort-Formular ohne Weiterleitung")

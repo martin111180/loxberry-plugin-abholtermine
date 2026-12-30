@@ -68,6 +68,23 @@ class DiagnoseTest(unittest.TestCase):
         self.assertEqual(umweltprofis._origin("https://www.ooe-umweltverbaende.at/allgemein/module/x.html?a=1"),
                          "https://www.ooe-umweltverbaende.at")
 
+    def test_http_400_means_stale_ids(self):
+        # Seit 12/2026 beantwortet die Website veraltete IDs mit HTTP 400 -> LocationRejected (Neusuche über Namen)
+        form = (FIXTURES / "formular.html").read_text(encoding="utf-8")
+        orig_fetch = umweltprofis._fetch
+
+        def fake_fetch(opener, url, data=None):
+            if data is None:
+                return form, umweltprofis.BASE_URL + umweltprofis.CALENDAR_PATH
+            raise umweltprofis.HttpStatusError("HTTP Error 400: Bad Request", 400)
+
+        umweltprofis._fetch = fake_fetch
+        try:
+            with self.assertRaises(umweltprofis.LocationRejected):
+                umweltprofis.fetch_calendar("9", "1", "2", "3")
+        finally:
+            umweltprofis._fetch = orig_fetch
+
     def test_calendar_without_table_has_no_types(self):
         data = umweltprofis.parse_calendar("<html><div>Bitte Straße eingeben</div></html>")
         self.assertEqual(data["types"], [])
